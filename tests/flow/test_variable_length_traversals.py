@@ -456,3 +456,30 @@ class testVariableLengthTraversals(FlowTestsBase):
                 Node(2, labels=["C"], properties={"v": 5})],
             [Edge(0, "R", 1, 0, properties={"v": 2}), Edge(1, "R", 2, 1, properties={"v": 4})]
         ))
+
+    def test16_cyclic_var_len_same_alias_no_crash(self):
+        # Regression test for issue #636
+        # A variable-length pattern where the same node alias appears on both
+        # ends (e.g. (n:A)<-[*..]-(n:B)) must not crash the server.
+        # Previously, _AlgebraicExpression_IsolateVariableLenExps would strip
+        # the src label matrix and then call AlgebraicExpression_Dest on the
+        # remaining expression, which could be NULL in a release build where
+        # ASSERTs are disabled, causing a SIGSEGV.
+        self.graph.delete()
+
+        self.graph.query(
+            "MERGE (:label8) "
+            "MERGE (:label2{})<-[:reltype5]-(node_0{})<-[:reltype7]-({})"
+        )
+
+        # Both of these must complete without crashing (empty result is fine)
+        result = self.graph.query(
+            "MATCH (node_0:label8{})<-[*..]-(node_0:label9) RETURN *"
+        )
+        self.env.assertIsNotNone(result)
+
+        result = self.graph.query(
+            "MATCH (node_0:label8{})<-[*..]-(node_0:label9) "
+            "WHERE node_0.prop7 = [ FALSE ] RETURN *"
+        )
+        self.env.assertIsNotNone(result)
