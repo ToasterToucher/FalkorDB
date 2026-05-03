@@ -150,7 +150,22 @@ static AlgebraicExpression **_AlgebraicExpression_IsolateVariableLenExps
 			arr_append(res, exp);
 			continue;
 		}
+		//----------------------------------------------------------------------
+		// handle cyclic variable length traversal (src alias == dest alias)
+		//----------------------------------------------------------------------
 
+		// if both ends of the variable length edge resolve to the same alias
+		// (e.g. MATCH (n:A)<-[*..]-(n:B)), stripping src and dest label
+		// matrices independently corrupts the expression: after RemoveSource
+		// the expression may have no proper dest operand left, causing a NULL
+		// dereference in AlgebraicExpression_Dest when the dest strip follows.
+		// Pass the full expression through unchanged; reduce_traversal will
+		// handle the expand-into conversion correctly.
+		if(!strcmp(AlgebraicExpression_Src(exp),
+				   AlgebraicExpression_Dest(exp))) {
+			arr_append(res, exp);
+			continue;
+		}
 		//----------------------------------------------------------------------
 		// handle source
 		//----------------------------------------------------------------------
